@@ -2573,12 +2573,6 @@ document.addEventListener('visibilitychange', () => {
         <button class="btn" style="margin:0" onclick="pbSendShare()"><i class="fas fa-share-nodes"></i> Envoyer l'image (WhatsApp / SMS / Mail)</button>
         <button class="btn secondary" style="margin:0" onclick="pbSendDownload()"><i class="fas fa-download"></i> Télécharger</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:0.8rem;align-items:center">
-        <span style="color:#666">Ou en texte seul :</span>
-        <button class="btn secondary" style="margin:0;padding:6px 10px" onclick="pbSendText('wa')"><i class="fab fa-whatsapp"></i> WhatsApp</button>
-        <button class="btn secondary" style="margin:0;padding:6px 10px" onclick="pbSendText('sms')"><i class="fas fa-sms"></i> SMS</button>
-        <button class="btn secondary" style="margin:0;padding:6px 10px" onclick="pbSendText('mail')"><i class="fas fa-envelope"></i> Mail</button>
-      </div>
       <div id="pbSendPreviewBox" style="margin-top:10px;display:flex;flex-direction:column;gap:10px"></div>
     </div>
     <div class="card" id="rankingCard">
@@ -3626,6 +3620,7 @@ function resetSession2() {
   updateSessionUI();
   refreshRankingIfData();
   scheduleAutoSave();
+  if (typeof window.pbClearSendPreview === 'function') window.pbClearSendPreview();
   showNotice('Séance 2 vidée');
 }
 
@@ -5315,6 +5310,7 @@ function doReset() {
   
   updateSessionUI();
   if (typeof ecranOpen !== 'undefined' && ecranOpen) renderEcranPanels();
+  if (typeof window.pbClearSendPreview === 'function') window.pbClearSendPreview();
   showNotice('Réinitialisation complète effectuée');
 }
 
@@ -6740,25 +6736,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function toBlob(cv) { return new Promise(function (res) { cv.toBlob(res, 'image/png'); }); }
 
-  function textOf(k, d) {
-    let t = '🏓 Pickleball — Séance ' + k + ' du ' + dateLabel() + '\n\n';
-    d.rounds.forEach(function (r, i) {
-      t += ordinal(i + 1) + ' Tour\n';
-      r.cells.forEach(function (c, ci) {
-        if (!c) return;
-        t += '  Court ' + (ci + 1) + ' : ' + c.l1 + ' ' + (c.s1 || '–') + ' / ' + c.l2 + ' ' + (c.s2 || '–') + '\n';
-      });
-      if (r.rest.length) t += '  Repos : ' + r.rest.join(', ') + '\n';
-    });
-    t += '\nClassement séance ' + k + '\n';
-    d.ranking.forEach(function (p, i) {
-      t += ordinal(i + 1) + ' ' + p.name + ' — ' + p.pts + ' pts (G' + p.g + ' N' + p.n + ' P' + p.p + ', ' + p.plus + '/' + p.minus + ', ' + fmtDiff(p.diff) + ')\n';
-    });
-    return t;
-  }
-
   async function build() {
-    const out = { files: [], text: '', canvases: [] };
+    const out = { files: [], canvases: [] };
     const ds = dateSlug();
     for (const k of sessList()) {
       const d = getData(k);
@@ -6767,7 +6746,6 @@ document.addEventListener('DOMContentLoaded', function() {
       const blob = await toBlob(cv);
       out.canvases.push(cv);
       out.files.push(new File([blob], 'pickleball-seance-' + k + '-' + ds + '.png', { type: 'image/png' }));
-      out.text += (out.text ? '\n\n' : '') + textOf(k, d);
     }
     return out;
   }
@@ -6780,6 +6758,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const box = document.getElementById('pbSendPreviewBox');
     box.innerHTML = '';
     b.canvases.forEach(function (cv) { cv.style.cssText = 'width:100%;max-width:700px;border:1px solid #ccc;border-radius:6px'; box.appendChild(cv); });
+  };
+  window.pbClearSendPreview = function () {
+    const box = document.getElementById('pbSendPreviewBox');
+    if (box) box.innerHTML = '';
   };
   window.pbSendDownload = async function () {
     if (!ok()) return;
@@ -6802,18 +6784,6 @@ document.addEventListener('DOMContentLoaded', function() {
       await window.pbSendDownload();
       note('Partage direct non disponible ici : image téléchargée, à joindre au message.');
     }
-  };
-  window.pbSendText = async function (via) {
-    if (!ok()) return;
-    const b = await build();
-    if (!b.text) return;
-    const subject = 'Pickleball — résultats du ' + dateLabel();
-    const enc = encodeURIComponent;
-    let url;
-    if (via === 'wa') url = 'https://wa.me/?text=' + enc(b.text);
-    else if (via === 'sms') url = 'sms:?&body=' + enc(b.text);
-    else url = 'mailto:?subject=' + enc(subject) + '&body=' + enc(b.text);
-    window.open(url, '_blank');
   };
   document.addEventListener('DOMContentLoaded', dateInput);
 })();
